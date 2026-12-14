@@ -22,6 +22,10 @@ for path in TMessagesProj/src/main/java/org/telegram/ui TMessagesProj/src/main/r
     case " $allowed " in
     *" $file "*) continue ;;
     esac
+    # added tgd_-prefixed resources are allowed by AGENTS.md §5.4
+    case "$st:$file" in
+    A:*/res/*/tgd_*) continue ;;
+    esac
     echo "FAIL: modified Telegram file not in docs/ALLOWED_EDITS.md: $file ($st)"
     status=1
   done < <(git diff --name-status "$PIN" -- "$path" 2>/dev/null || true)
