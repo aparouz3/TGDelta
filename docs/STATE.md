@@ -3,7 +3,7 @@
 Phase: P1 — Delta core inside the app (P0 accepted)
 Branch: dev/p1-core
 Pinned Telegram SHA: 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 (DrKLO/Telegram master)
-Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/actions/runs/49299763836
+Last green: (P1 build 49356214631) https://github.com/aparouz3/TGDelta/actions/runs/49356214631
 
 ## Done
 
@@ -31,6 +31,10 @@ Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/acti
   path, not by the FFI path). `org.tgdelta.core.TgdDeltaCore.init()` loads
   `libnative-utils`, creates `files/delta`, logs the account count; called
   from `ApplicationLoader.onCreate` for debug builds only.
+- P1 build green: run 49356214631, APK 88,329,481 B, `lib/arm64-v8a/libnative-utils.so`
+  (20.8 MB) is inside the APK. Core compile is cached per core submodule SHA.
+- The core line is also appended to `Android/data/org.tgdelta.messenger(.beta)/files/tgdelta-core.log`
+  so the owner can share it without adb.
 
 ## Blocked / questions for owner
 
