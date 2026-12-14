@@ -3,7 +3,9 @@ name: Build
 on:
   push:
     branches: [master, 'dev/**']
+    paths-ignore: ['docs/**', '*.md']
   pull_request:
+    paths-ignore: ['docs/**', '*.md']
 
 concurrency:
   group: build-${{ github.ref }}
