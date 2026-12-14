@@ -1,7 +1,7 @@
 # STATE
 
 Phase: P1 — Delta core inside the app (P0 accepted)
-Branch: master (P1 will start on dev/p1-core)
+Branch: dev/p1-core
 Pinned Telegram SHA: 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 (DrKLO/Telegram master)
 Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/actions/runs/49299763836
 
@@ -23,8 +23,14 @@ Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/acti
 
 - P0 accepted 2026-12-14: owner screenshot shows Telegram's "Your phone
   number" screen running as TGDelta (installs beside Telegram). Tagged `p0-ok`.
-- P1: Delta core build (arm64) + JNI glue + `com.b44t.messenger.*` wrappers
-  inside the app; debug startup logs the core version.
+- P1 in progress: `jni/{Android.mk,Application.mk,dc_wrapper.c}` + `scripts/{ndk-make,install-toolchains}.sh`
+  + `jni/deltachat-core-rust` submodule (chatmail/core `706ee7a4`) copied from
+  DeltaCat; wrappers in `TMessagesProj/src/delta/java/com/b44t/messenger/`
+  (12 files; `FFITransport`/`DcJsonrpcInstance` and the Jackson-based
+  `chat.delta.rpc` package are NOT ported — they are only used by the RPC
+  path, not by the FFI path). `org.tgdelta.core.TgdDeltaCore.init()` loads
+  `libnative-utils`, creates `files/delta`, logs the account count; called
+  from `ApplicationLoader.onCreate` for debug builds only.
 
 ## Blocked / questions for owner
 

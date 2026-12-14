@@ -138,6 +138,15 @@ android {
         }
     }
 
+    // TGDELTA: Delta Chat core wrapper classes (com.b44t.messenger) and the
+    // prebuilt libnative-utils.so produced by scripts/ndk-make.sh (root libs/).
+    sourceSets {
+        main {
+            java.srcDirs += 'src/delta/java'
+            jniLibs.srcDirs += ['../libs']
+        }
+    }
+
     // IWidgetEngine: the widget engine's isolated process (WidgetEngineService).
     buildFeatures {
         aidl true

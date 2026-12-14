@@ -53,6 +53,37 @@ jobs:
           key: gradle-tg-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle', 'gradle.properties') }}
           restore-keys: gradle-tg-
 
+      - name: Delta core submodule SHA
+        id: core-sha
+        run: echo "sha=$(git rev-parse HEAD:jni/deltachat-core-rust)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled Delta core (arm64-v8a)
+        id: core-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            jni/arm64-v8a
+            libs/arm64-v8a
+          key: dc-core-arm64-${{ steps.core-sha.outputs.sha }}-${{ hashFiles('jni/Android.mk', 'jni/Application.mk', 'jni/dc_wrapper.c', 'scripts/ndk-make.sh', 'scripts/rust-toolchain') }}
+
+      - name: Compile Delta core (arm64-v8a)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: |
+          scripts/install-toolchains.sh
+          scripts/ndk-make.sh arm64-v8a
+          ls -l libs/arm64-v8a
+
+      - name: Save compiled Delta core (arm64-v8a)
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            jni/arm64-v8a
+            libs/arm64-v8a
+          key: dc-core-arm64-${{ steps.core-sha.outputs.sha }}-${{ hashFiles('jni/Android.mk', 'jni/Application.mk', 'jni/dc_wrapper.c', 'scripts/ndk-make.sh', 'scripts/rust-toolchain') }}
+
       - name: Signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}

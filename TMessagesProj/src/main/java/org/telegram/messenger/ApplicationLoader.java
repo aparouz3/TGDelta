@@ -305,6 +305,11 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        // TGDELTA: bring up the in-process Delta Chat core (P1: load library, create account dir, log).
+        if (BuildVars.DEBUG_VERSION) {
+            org.tgdelta.core.TgdDeltaCore.init(this);
+        }
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 
