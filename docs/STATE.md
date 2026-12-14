@@ -1,7 +1,7 @@
 # STATE
 
-Phase: P0 — base builds
-Branch: dev/p0-base
+Phase: P1 — Delta core inside the app (P0 accepted)
+Branch: master (P1 will start on dev/p1-core)
 Pinned Telegram SHA: 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 (DrKLO/Telegram master)
 Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/actions/runs/49299763836
 
@@ -21,9 +21,10 @@ Last green: c80df03 (build 49299763836) https://github.com/aparouz3/TGDelta/acti
 
 ## Next
 
-- P0 acceptance: owner installs the artifact and sends a screenshot of
-  Telegram's login screen; then tag `p0-ok` and merge to master.
-- Then P1: Delta core build + JNI wrappers.
+- P0 accepted 2026-12-14: owner screenshot shows Telegram's "Your phone
+  number" screen running as TGDelta (installs beside Telegram). Tagged `p0-ok`.
+- P1: Delta core build (arm64) + JNI glue + `com.b44t.messenger.*` wrappers
+  inside the app; debug startup logs the core version.
 
 ## Blocked / questions for owner
 
