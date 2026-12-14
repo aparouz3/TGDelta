@@ -6,6 +6,18 @@ import java.util.Collection;
 public final class TgdUtil {
     private TgdUtil() {}
 
+    public static boolean contains(int[] collection, int value) {
+        if (collection == null) {
+            return false;
+        }
+        for (int v : collection) {
+            if (v == value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean contains(Collection<Integer> collection, int value) {
         if (collection == null) {
             return false;
