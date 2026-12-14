@@ -68,9 +68,16 @@ jobs:
 
       - name: Compile Delta core (arm64-v8a)
         if: steps.core-cache.outputs.cache-hit != 'true'
-        env:
-          ANDROID_NDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
         run: |
+          set -e
+          NDK_DIR="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          if [ ! -f "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" ]; then
+            echo "expected NDK not found at $NDK_DIR; available:"; ls -d "$ANDROID_SDK_ROOT"/ndk/* 2>/dev/null || true
+            NDK_DIR="$(ls -d "$ANDROID_SDK_ROOT"/ndk/* 2>/dev/null | head -n 1)"
+          fi
+          test -n "$NDK_DIR" || { echo "::error::no NDK installed"; exit 1; }
+          echo "using NDK: $NDK_DIR"
+          export ANDROID_NDK_ROOT="$NDK_DIR"
           scripts/install-toolchains.sh
           scripts/ndk-make.sh arm64-v8a
           ls -l libs/arm64-v8a
