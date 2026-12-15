@@ -39,6 +39,13 @@ Last green: (P1 build 49356214631) https://github.com/aparouz3/TGDelta/actions/r
 - Next (P2): `ConnectionsManager.sendRequest` → `org.tgdelta.shim.ShimRouter`;
   mapping SQLite; synthesize enough TL responses for startup and the "Your phone
   number" screen to proceed with a fake code-free login into an empty account.
+- P2 step 1 (this build): `org.tgdelta.shim.TgdShim` hooked at the top of
+  `ConnectionsManager.sendRequestInternal` (the single choke point for all
+  sendRequest/sendRequestSync paths). It intercepts EVERY request, logs
+  `REQ/RESP #token <TL class>` to `Android/data/org.tgdelta.messenger.beta/files/tgdelta-shim.log`
+  and answers 500 `TGDELTA_SHIM_UNIMPLEMENTED` — nothing reaches the real
+  network. Purpose of this step: collect the exact TL request sequence the
+  app issues on startup and on the login screen.
 
 ## Blocked / questions for owner
 
