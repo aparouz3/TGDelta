@@ -1,6 +1,6 @@
 # STATE
 
-Phase: P1 — Delta core inside the app (P0 accepted)
+Phase: P2 — shim skeleton: ConnectionsManager → ShimRouter, fake login (P1 accepted)
 Branch: dev/p1-core
 Pinned Telegram SHA: 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 (DrKLO/Telegram master)
 Last green: (P1 build 49356214631) https://github.com/aparouz3/TGDelta/actions/runs/49356214631
@@ -35,6 +35,10 @@ Last green: (P1 build 49356214631) https://github.com/aparouz3/TGDelta/actions/r
   (20.8 MB) is inside the APK. Core compile is cached per core submodule SHA.
 - The core line is also appended to `Android/data/org.tgdelta.messenger(.beta)/files/tgdelta-core.log`
   so the owner can share it without adb.
+- P1 accepted by the owner (log: `libnative-utils loaded ... accounts=0`), tag `p1-ok`.
+- Next (P2): `ConnectionsManager.sendRequest` → `org.tgdelta.shim.ShimRouter`;
+  mapping SQLite; synthesize enough TL responses for startup and the "Your phone
+  number" screen to proceed with a fake code-free login into an empty account.
 
 ## Blocked / questions for owner
 
