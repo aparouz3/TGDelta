@@ -9,6 +9,8 @@ import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.RequestDelegateTimestamp;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.Vector;
+import org.telegram.tgnet.tl.TL_account;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -20,9 +22,10 @@ import java.util.Locale;
  * TGDELTA: in-process replacement for the MTProto network layer.
  *
  * <p>Every request the Telegram code hands to {@code ConnectionsManager.sendRequest*} lands here
- * first (see the hook at the top of {@code ConnectionsManager.sendRequestInternal}). P2 stage 1
- * only records what the app asks for and answers every request with an error, so nothing reaches
- * the real network. Later stages answer from the Delta Chat core.
+ * first (see the hook at the top of {@code ConnectionsManager.sendRequestInternal}). P2 stage 2
+ * answers the startup requests the login screen issues (promo data, languages, app config,
+ * auto-download defaults, web-browser settings) with synthesized TL objects; anything else still
+ * gets a 500 {@code TGDELTA_SHIM_UNIMPLEMENTED}, so nothing ever reaches the real network.
  */
 public final class TgdShim {
     private static final String TAG = "TgdShim";
@@ -42,18 +45,73 @@ public final class TgdShim {
         final String name = request.getClass().getSimpleName();
         log("REQ #" + requestToken + " " + name);
         Utilities.globalQueue.postRunnable(() -> {
-            final TLRPC.TL_error error = new TLRPC.TL_error();
-            error.code = 500;
-            error.text = "TGDELTA_SHIM_UNIMPLEMENTED";
+            TLObject response = null;
+            TLRPC.TL_error error = null;
+            try {
+                response = answer(request);
+            } catch (Throwable t) {
+                log("HANDLER-ERROR #" + requestToken + " " + name + ": " + t);
+                FileLog.e(t);
+            }
+            if (response == null && error == null) {
+                error = new TLRPC.TL_error();
+                error.code = 500;
+                error.text = "TGDELTA_SHIM_UNIMPLEMENTED";
+            }
             if (delegate != null) {
-                delegate.run(null, error);
+                delegate.run(response, error);
             }
             if (delegateTimestamp != null) {
-                delegateTimestamp.run(null, error, 0);
+                delegateTimestamp.run(response, error, 0);
             }
-            log("RESP #" + requestToken + " " + name + " -> 500 (no handler yet)");
+            log("RESP #" + requestToken + " " + name + (response != null
+                    ? " -> " + response.getClass().getSimpleName()
+                    : " -> error " + error.code + " " + error.text));
         });
         return true;
+    }
+
+    /** Synthesizes the response for a request, or null when there is no handler yet. */
+    private static TLObject answer(TLObject request) {
+        if (request instanceof TLRPC.TL_help_getPromoData) {
+            final TLRPC.TL_help_promoDataEmpty res = new TLRPC.TL_help_promoDataEmpty();
+            res.expires = 0;
+            return res;
+        }
+        if (request instanceof TLRPC.TL_langpack_getLanguages) {
+            // Empty server language list: the app keeps its built-in languages.
+            return new Vector<TLRPC.TL_langPackLanguage>(null);
+        }
+        if (request instanceof TLRPC.TL_help_getAppConfig) {
+            final TLRPC.TL_help_appConfig res = new TLRPC.TL_help_appConfig();
+            res.hash = 0;
+            res.config = new TLRPC.TL_jsonObject();
+            return res;
+        }
+        if (request instanceof TL_account.getAutoDownloadSettings) {
+            final TL_account.autoDownloadSettings res = new TL_account.autoDownloadSettings();
+            res.low = autoDownloadPreset(false, 512 * 1024, 5L * 1024 * 1024);
+            res.medium = autoDownloadPreset(false, 1024 * 1024, 10L * 1024 * 1024);
+            res.high = autoDownloadPreset(false, 2 * 1024 * 1024, 20L * 1024 * 1024);
+            return res;
+        }
+        if (request instanceof TL_account.getWebBrowserSettings) {
+            return new TL_account.TL_webBrowserSettingsNotModified();
+        }
+        return null;
+    }
+
+    private static TLRPC.TL_autoDownloadSettings autoDownloadPreset(boolean disabled, int photoMax, long fileMax) {
+        final TLRPC.TL_autoDownloadSettings s = new TLRPC.TL_autoDownloadSettings();
+        s.flags = 0;
+        s.disabled = disabled;
+        s.photo_size_max = photoMax;
+        s.video_size_max = fileMax;
+        s.file_size_max = fileMax;
+        s.video_upload_maxbitrate = 40;
+        s.small_queue_active_operations_max = 1;
+        s.large_queue_active_operations_max = 1;
+        return s;
     }
 
     /** Appends one line to tgdelta-shim.log in the app's external files dir (readable without adb). */
