@@ -53,6 +53,21 @@ jobs:
           key: gradle-tg-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle', 'gradle.properties') }}
           restore-keys: gradle-tg-
 
+      - name: Native sources fingerprint
+        id: native-key
+        run: echo "src=$(git ls-tree -r HEAD -- TMessagesProj/jni TMessagesProj/build.gradle TMessagesProj_App/build.gradle build.gradle gradle.properties | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore native CMake build cache
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            TMessagesProj/.cxx
+            TMessagesProj/build/intermediates/cxx
+            TMessagesProj_App/.cxx
+            TMessagesProj_App/build/intermediates/cxx
+          key: tg-native-arm64-${{ steps.native-key.outputs.src }}
+
       - name: Delta core submodule SHA
         id: core-sha
         run: echo "sha=$(git rev-parse HEAD:jni/deltachat-core-rust)" >> "$GITHUB_OUTPUT"
@@ -109,6 +124,17 @@ jobs:
             -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
             -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD" \
             :TMessagesProj_App:assembleAfatDebug
+
+      - name: Save native CMake build cache
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            TMessagesProj/.cxx
+            TMessagesProj/build/intermediates/cxx
+            TMessagesProj_App/.cxx
+            TMessagesProj_App/build/intermediates/cxx
+          key: tg-native-arm64-${{ steps.native-key.outputs.src }}
 
       - name: Collect APK
         run: |

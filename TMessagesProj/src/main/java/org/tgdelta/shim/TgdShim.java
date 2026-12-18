@@ -14,9 +14,13 @@ import org.telegram.tgnet.tl.TL_account;
 
 import java.io.File;
 import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
+
+import android.text.TextUtils;
 
 /**
  * TGDELTA: in-process replacement for the MTProto network layer.
@@ -49,6 +53,9 @@ public final class TgdShim {
             TLRPC.TL_error error = null;
             try {
                 response = answer(request);
+            } catch (ShimError e) {
+                log("HANDLER-ERROR #" + requestToken + " " + name + ": " + e.error.code + " " + e.error.text);
+                error = e.error;
             } catch (Throwable t) {
                 log("HANDLER-ERROR #" + requestToken + " " + name + ": " + t);
                 FileLog.e(t);
@@ -120,7 +127,201 @@ public final class TgdShim {
         if (request instanceof TL_account.getWebBrowserSettings) {
             return new TL_account.TL_webBrowserSettingsNotModified();
         }
+
+        // ---- P3.1: fake login flow (config lives in ShimConfig) ----
+        if (request instanceof TLRPC.TL_auth_sendCode) {
+            final TLRPC.TL_auth_sentCode res = new TLRPC.TL_auth_sentCode();
+            res.flags = 0;
+            res.type = new TLRPC.TL_auth_sentCodeTypeSms();
+            res.type.length = ShimConfig.FAKE_CODE.length();
+            res.phone_code_hash = ShimConfig.FAKE_PHONE_HASH;
+            res.timeout = 60;
+            log("AUTH sendCode -> fixed code");
+            return res;
+        }
+        if (request instanceof TLRPC.TL_auth_signIn) {
+            final TLRPC.TL_auth_signIn req = (TLRPC.TL_auth_signIn) request;
+            if (!TextUtils.equals(ShimConfig.FAKE_CODE, req.phone_code)) {
+                throw new ShimError(400, "PHONE_CODE_INVALID");
+            }
+            log("AUTH signIn -> fixed user " + ShimConfig.FAKE_USER_ID);
+            // P4 hook: single place where the Delta Chat account gets created.
+            org.tgdelta.core.DcBackend.ensureAccount();
+            return authAuthorization();
+        }
+        if (request instanceof TLRPC.TL_auth_exportAuthorization) {
+            final TLRPC.TL_auth_exportedAuthorization res = new TLRPC.TL_auth_exportedAuthorization();
+            res.id = ShimConfig.FAKE_USER_ID;
+            res.bytes = "tgdelta-p3".getBytes(StandardCharsets.UTF_8);
+            return res;
+        }
+        if (request instanceof TLRPC.TL_auth_importAuthorization) {
+            return authAuthorization();
+        }
+        if (request instanceof TLRPC.TL_auth_logOut) {
+            return new TLRPC.TL_auth_loggedOut();
+        }
+
+        // ---- P3.2: empty Telegram shell after fake login ----
+        if (request instanceof TLRPC.TL_help_getConfig) {
+            return shimConfig();
+        }
+        if (request instanceof TLRPC.TL_updates_getState) {
+            return updatesState();
+        }
+        if (request instanceof TLRPC.TL_users_getUsers) {
+            final TLRPC.TL_users_getUsers req = (TLRPC.TL_users_getUsers) request;
+            final ArrayList<TLRPC.User> out = new ArrayList<>();
+            if (req.id != null) {
+                for (TLRPC.InputUser u : req.id) {
+                    if (u != null && u.user_id == ShimConfig.FAKE_USER_ID) {
+                        out.add(fakeUser());
+                    }
+                }
+            }
+            return new Vector<TLRPC.User>(out);
+        }
+        if (request instanceof TLRPC.TL_users_getFullUser) {
+            final TLRPC.TL_users_userFull res = new TLRPC.TL_users_userFull();
+            final TLRPC.TL_userFull full = new TLRPC.TL_userFull();
+            full.flags = 0;
+            full.id = ShimConfig.FAKE_USER_ID;
+            full.about = "";
+            full.settings = new TLRPC.TL_peerSettings();
+            full.notify_settings = new TLRPC.TL_peerNotifySettings();
+            full.common_chats_count = 0;
+            full.user = fakeUser();
+            res.full_user = full;
+            res.users.add(fakeUser());
+            return res;
+        }
+        if (request instanceof TLRPC.TL_contacts_getContacts) {
+            return new TLRPC.TL_contacts_contacts();
+        }
+        if (request instanceof TLRPC.TL_messages_getDialogs) {
+            return new TLRPC.TL_messages_dialogs();
+        }
+        if (request instanceof TLRPC.TL_messages_getPeerDialogs) {
+            final TLRPC.TL_messages_peerDialogs res = new TLRPC.TL_messages_peerDialogs();
+            res.state = updatesState();
+            return res;
+        }
+        if (request instanceof TL_account.getNotifySettings) {
+            final TLRPC.TL_peerNotifySettings res = new TLRPC.TL_peerNotifySettings();
+            res.flags = 0;
+            res.show_previews = true;
+            res.silent = false;
+            res.mute_until = 0;
+            return res;
+        }
+        if (request instanceof TL_account.updateNotifySettings
+                || request instanceof TL_account.updateStatus
+                || request instanceof TL_account.registerDevice
+                || request instanceof TL_account.unregisterDevice) {
+            return new TLRPC.TL_boolTrue();
+        }
         return null;
+    }
+
+    private static final class ShimError extends RuntimeException {
+        final TLRPC.TL_error error;
+
+        ShimError(int code, String text) {
+            error = new TLRPC.TL_error();
+            error.code = code;
+            error.text = text;
+        }
+    }
+
+    private static TLRPC.TL_auth_authorization authAuthorization() {
+        final TLRPC.TL_auth_authorization res = new TLRPC.TL_auth_authorization();
+        res.flags = 0;
+        res.user = fakeUser();
+        return res;
+    }
+
+    private static TLRPC.TL_user FAKE_USER_CACHE;
+
+    private static synchronized TLRPC.TL_user fakeUser() {
+        if (FAKE_USER_CACHE == null) {
+            final TLRPC.TL_user u = new TLRPC.TL_user();
+            u.flags = 0;
+            u.self = true;
+            u.contact = false;
+            u.mutual_contact = false;
+            u.deleted = false;
+            u.bot = false;
+            u.restricted = false;
+            u.min = false;
+            u.id = ShimConfig.FAKE_USER_ID;
+            u.access_hash = ShimConfig.FAKE_ACCESS_HASH;
+            u.first_name = ShimConfig.FAKE_FIRST_NAME;
+            u.last_name = ShimConfig.FAKE_LAST_NAME;
+            u.phone = ShimConfig.FAKE_PHONE;
+            u.lang_code = "en";
+            u.status = new TLRPC.TL_userStatusEmpty();
+            FAKE_USER_CACHE = u;
+        }
+        return FAKE_USER_CACHE;
+    }
+
+    private static TLRPC.TL_updates_state updatesState() {
+        final TLRPC.TL_updates_state res = new TLRPC.TL_updates_state();
+        res.pts = 1;
+        res.qts = 0;
+        res.date = (int) (System.currentTimeMillis() / 1000L);
+        res.seq = 1;
+        res.unread_count = 0;
+        return res;
+    }
+
+    private static TLRPC.TL_config shimConfig() {
+        final int now = (int) (System.currentTimeMillis() / 1000L);
+        final TLRPC.TL_config res = new TLRPC.TL_config();
+        res.flags = 0;
+        res.default_p2p_contacts = false;
+        res.blocked_mode = false;
+        res.date = now;
+        res.expires = now + 24 * 60 * 60;
+        res.test_mode = false;
+        res.this_dc = ShimConfig.FAKE_DC;
+        final TLRPC.TL_dcOption dc = new TLRPC.TL_dcOption();
+        dc.flags = 0;
+        dc.id = ShimConfig.FAKE_DC;
+        dc.ip_address = "127.0.0.1";
+        dc.port = 443;
+        res.dc_options.add(dc);
+        res.dc_txt_domain_name = "tgdelta.invalid";
+        res.chat_size_max = 200;
+        res.megagroup_size_max = 200000;
+        res.forwarded_count_max = 100;
+        res.online_update_period_ms = 210000;
+        res.offline_blur_timeout_ms = 5000;
+        res.offline_idle_timeout_ms = 30000;
+        res.online_cloud_timeout_ms = 300000;
+        res.notify_cloud_delay_ms = 30000;
+        res.notify_default_delay_ms = 1500;
+        res.push_chat_period_ms = 60000;
+        res.push_chat_limit = 2;
+        res.edit_time_limit = 172800;
+        res.revoke_time_limit = 172800;
+        res.revoke_pm_time_limit = 172800;
+        res.rating_e_decay = 2419200;
+        res.stickers_recent_limit = 30;
+        res.channels_read_media_period = 604800;
+        res.tmp_sessions = 0;
+        res.call_receive_timeout_ms = 10000;
+        res.call_ring_timeout_ms = 30000;
+        res.call_connect_timeout_ms = 20000;
+        res.call_packet_timeout_ms = 10000;
+        res.me_url_prefix = "https://t.me/";
+        res.caption_length_max = 1024;
+        res.message_length_max = 4096;
+        res.webfile_dc_id = ShimConfig.FAKE_DC;
+        final TLRPC.TL_reactionEmoji reaction = new TLRPC.TL_reactionEmoji();
+        reaction.emoticon = "\uD83D\uDC4D";
+        res.reactions_default = reaction;
+        return res;
     }
 
     private static TLRPC.TL_autoDownloadSettings autoDownloadPreset(boolean disabled, int photoMax, long fileMax) {
