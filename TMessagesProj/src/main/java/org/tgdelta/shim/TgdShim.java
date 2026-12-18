@@ -75,7 +75,29 @@ public final class TgdShim {
     private static TLObject answer(TLObject request) {
         if (request instanceof TLRPC.TL_help_getPromoData) {
             final TLRPC.TL_help_promoDataEmpty res = new TLRPC.TL_help_promoDataEmpty();
-            res.expires = 0;
+            // expires=0 means "expired now": MessagesController re-asks every second. Give 24h.
+            res.expires = (int) (System.currentTimeMillis() / 1000L) + 24 * 60 * 60;
+            return res;
+        }
+        if (request instanceof TLRPC.TL_help_getNearestDc) {
+            final TLRPC.TL_nearestDc res = new TLRPC.TL_nearestDc();
+            res.country = "IR";
+            res.this_dc = 1;
+            res.nearest_dc = 1;
+            return res;
+        }
+        if (request instanceof TLRPC.TL_help_getCountriesList) {
+            final TLRPC.TL_help_countriesList res = new TLRPC.TL_help_countriesList();
+            res.hash = 0;
+            final TLRPC.TL_help_country ir = new TLRPC.TL_help_country();
+            ir.flags = 0;
+            ir.iso2 = "IR";
+            ir.default_name = "Iran";
+            final TLRPC.TL_help_countryCode code = new TLRPC.TL_help_countryCode();
+            code.flags = 0;
+            code.country_code = "98";
+            ir.country_codes.add(code);
+            res.countries.add(ir);
             return res;
         }
         if (request instanceof TLRPC.TL_langpack_getLanguages) {
