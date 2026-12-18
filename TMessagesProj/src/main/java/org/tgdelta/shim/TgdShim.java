@@ -179,7 +179,9 @@ public final class TgdShim {
                     }
                 }
             }
-            return new Vector<TLRPC.User>(out);
+            final Vector<TLRPC.User> res = new Vector<>(TLRPC.User::TLdeserialize);
+            res.objects.addAll(out);
+            return res;
         }
         if (request instanceof TLRPC.TL_users_getFullUser) {
             final TLRPC.TL_users_userFull res = new TLRPC.TL_users_userFull();
